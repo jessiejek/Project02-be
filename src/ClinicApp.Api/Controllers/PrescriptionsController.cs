@@ -51,6 +51,22 @@ public record FavoriteMedicineInput(Guid MedicineId, string GenericName, string 
 [Route("api")]
 public class PrescriptionsController(ClinicAppDbContext db, ActorResolver actors, BuiltInTemplateCopier copier) : ControllerBase
 {
+    //JJQR - AI (2026-11-29) - why: owner: "the printing on prescriptions should follow what I put first... they get shuffled". Every line of a save used to get the same CreatedAt and a random id, and the reads had no ORDER BY, so the database handed the lines back in whatever order it liked (SQL Server: by the random id). Now each line is stamped one MILLISECOND after the one before it (no new column, no migration; a single tick is not enough because the SQLite copy on the desktop keeps a time only to about 0.1 ms) and every read puts the lines back in that order (in memory: SQLite cannot ORDER BY a DateTimeOffset; the sort is stable, so old rows saved with equal times keep whatever order the database gave them).
+    internal static DateTimeOffset LineTime(DateTimeOffset now, int position) => now.AddMilliseconds(position);
+
+    internal static PrescriptionGroup InEnteredOrder(PrescriptionGroup g)
+    {
+        g.LineItems = g.LineItems.OrderBy(i => i.CreatedAt).ToList();
+        return g;
+    }
+
+    internal static PrescriptionTemplate InEnteredOrder(PrescriptionTemplate t)
+    {
+        t.Items = t.Items.OrderBy(i => i.CreatedAt).ToList();
+        return t;
+    }
+    //JJQR - END
+
     // ── prescription_groups (+ line items) ──────────────────────────────────
     // §6 embed: prescription_groups(bookings(appointment_date, doctors(staff_accounts(full_name)))).
     private IQueryable<PrescriptionGroup> Groups() =>
@@ -82,6 +98,7 @@ public class PrescriptionsController(ClinicAppDbContext db, ActorResolver actors
         if (bookingId is not null) q = q.Where(g => g.BookingId == bookingId);
         if (doctorId is not null) q = q.Where(g => g.DoctorId == doctorId);
         var list = await q.OrderByDescending(g => g.CreatedAt).ToListAsync(ct);
+        foreach (var g in list) InEnteredOrder(g); //JJQR - AI (2026-11-29) - why: lines in the order the doctor entered them //JJQR - END
         foreach (var pid in list.Select(g => g.PatientId).Distinct().Take(20)) await AccessLog.RecordAsync(db, actor, pid, "Prescriptions", ct); // JJQR - AI (Nov 20, 2026) - PV-5: access log
         return Ok(list);
     }
@@ -95,7 +112,7 @@ public class PrescriptionsController(ClinicAppDbContext db, ActorResolver actors
         if (!actorG.CanAccessPatient(g.PatientId)) return NotFound();
         if (actorG.IsDoctor && actorG.StaffId != g.DoctorId) return NotFound(); //JJQR - AI (Nov 22, 2026) - QA high #7: a doctor opens only their own prescriptions //JJQR - END
         await AccessLog.RecordAsync(db, actorG, g.PatientId, "Prescriptions", ct); // JJQR - AI (Nov 20, 2026) - PV-5: access log
-        return Ok(g);
+        return Ok(InEnteredOrder(g)); //JJQR - AI (2026-11-29) - why: lines in the order the doctor entered them //JJQR - END
     }
 
     [Authorize(Roles = "Doctor,Admin")]
@@ -142,6 +159,7 @@ public class PrescriptionsController(ClinicAppDbContext db, ActorResolver actors
         g.UpdatedAt = now;
 
         db.PrescriptionLineItems.RemoveRange(g.LineItems);
+        var position = 0; //JJQR - AI (2026-11-29) - why: each line one millisecond after the previous = the doctor's order //JJQR - END
         foreach (var i in req.Items)
         {
             db.PrescriptionLineItems.Add(new PrescriptionLineItem
@@ -160,11 +178,11 @@ public class PrescriptionsController(ClinicAppDbContext db, ActorResolver actors
                 //JJQR - AI (Nov 20, 2026)
                 AsNeeded = i.AsNeeded,
                 //JJQR - END
-                CreatedAt = now
+                CreatedAt = LineTime(now, position++) //JJQR - AI (2026-11-29) - why: was "now" for every line, which lost the order //JJQR - END
             });
         }
         await db.SaveChangesAsync(ct);
-        return Ok(await db.PrescriptionGroups.AsNoTracking().Include(x => x.LineItems).SingleAsync(x => x.GroupId == g.GroupId, ct));
+        return Ok(InEnteredOrder(await db.PrescriptionGroups.AsNoTracking().Include(x => x.LineItems).SingleAsync(x => x.GroupId == g.GroupId, ct))); //JJQR - AI (2026-11-29) - why: reply in the entered order //JJQR - END
     }
 
     // ── prescription_templates (+ items) ───────────────────────────────────
@@ -191,7 +209,7 @@ public class PrescriptionsController(ClinicAppDbContext db, ActorResolver actors
         }
         else if (doctorId is not null) q = q.Where(t => t.DoctorId == doctorId || t.IsSystemTemplate);
         //JJQR - END
-        return Ok(await q.OrderBy(t => t.Title).ToListAsync(ct));
+        return Ok((await q.OrderBy(t => t.Title).ToListAsync(ct)).Select(InEnteredOrder).ToList()); //JJQR - AI (2026-11-29) - why: a set's medicines in the order the doctor typed them //JJQR - END
     }
 
     [Authorize(Roles = "Doctor,Admin")]
@@ -215,6 +233,7 @@ public class PrescriptionsController(ClinicAppDbContext db, ActorResolver actors
             IsSystemTemplate = req.IsSystemTemplate, CreatedAt = now, UpdatedAt = now
         };
         db.PrescriptionTemplates.Add(t);
+        var itemPosition = 0; //JJQR - AI (2026-11-29) - why: each item one millisecond after the previous = the doctor's order //JJQR - END
         foreach (var i in req.Items)
             db.PrescriptionTemplateItems.Add(new PrescriptionTemplateItem
             {
@@ -231,10 +250,10 @@ public class PrescriptionsController(ClinicAppDbContext db, ActorResolver actors
                 //JJQR - AI (Nov 20, 2026)
                 AsNeeded = i.AsNeeded,
                 //JJQR - END
-                CreatedAt = now
+                CreatedAt = LineTime(now, itemPosition++) //JJQR - AI (2026-11-29) - why: was "now" for every item //JJQR - END
             });
         await db.SaveChangesAsync(ct);
-        return Ok(await db.PrescriptionTemplates.AsNoTracking().Include(x => x.Items).SingleAsync(x => x.TemplateId == t.TemplateId, ct));
+        return Ok(InEnteredOrder(await db.PrescriptionTemplates.AsNoTracking().Include(x => x.Items).SingleAsync(x => x.TemplateId == t.TemplateId, ct))); //JJQR - AI (2026-11-29) - why: reply in the entered order //JJQR - END
     }
 
     [Authorize(Roles = "Doctor,Admin")]
@@ -251,6 +270,7 @@ public class PrescriptionsController(ClinicAppDbContext db, ActorResolver actors
         t.IsSystemTemplate = req.IsSystemTemplate;
         t.UpdatedAt = now;
         db.PrescriptionTemplateItems.RemoveRange(t.Items);
+        var itemPosition = 0; //JJQR - AI (2026-11-29) - why: each item one millisecond after the previous = the doctor's order //JJQR - END
         foreach (var i in req.Items)
             db.PrescriptionTemplateItems.Add(new PrescriptionTemplateItem
             {
@@ -267,10 +287,10 @@ public class PrescriptionsController(ClinicAppDbContext db, ActorResolver actors
                 //JJQR - AI (Nov 20, 2026)
                 AsNeeded = i.AsNeeded,
                 //JJQR - END
-                CreatedAt = now
+                CreatedAt = LineTime(now, itemPosition++) //JJQR - AI (2026-11-29) - why: was "now" for every item //JJQR - END
             });
         await db.SaveChangesAsync(ct);
-        return Ok(await db.PrescriptionTemplates.AsNoTracking().Include(x => x.Items).SingleAsync(x => x.TemplateId == t.TemplateId, ct));
+        return Ok(InEnteredOrder(await db.PrescriptionTemplates.AsNoTracking().Include(x => x.Items).SingleAsync(x => x.TemplateId == t.TemplateId, ct))); //JJQR - AI (2026-11-29) - why: reply in the entered order //JJQR - END
     }
 
     [Authorize(Roles = "Doctor,Admin")]

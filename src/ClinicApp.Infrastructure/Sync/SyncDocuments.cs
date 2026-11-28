@@ -73,7 +73,7 @@ public static class SyncDocuments
         if (c is null) return null;
         var diagnoses = await db.ConsultationDiagnoses.AsNoTracking().Where(x => x.ConsultationId == id).OrderBy(x => x.CreatedAt).ToListAsync(ct);
         var group = await db.PrescriptionGroups.AsNoTracking().FirstOrDefaultAsync(x => x.BookingId == c.BookingId, ct);
-        var lines = group is null ? [] : await db.PrescriptionLineItems.AsNoTracking().Where(x => x.GroupId == group.GroupId).ToListAsync(ct);
+        var lines = group is null ? [] : (await db.PrescriptionLineItems.AsNoTracking().Where(x => x.GroupId == group.GroupId).ToListAsync(ct)).OrderBy(x => x.CreatedAt).ToList(); //JJQR - AI (2026-11-29) - why: the visit document lists the medicines in the order the doctor entered them (in memory: SQLite cannot ORDER BY a DateTimeOffset) //JJQR - END
         var labs = await db.LabOrders.AsNoTracking().Where(x => x.ConsultationId == id).ToListAsync(ct);
         var vaccinations = await db.PatientVaccinations.AsNoTracking().Where(x => x.ConsultationId == id).ToListAsync(ct);
         var followUp = await db.FollowUps.AsNoTracking().FirstOrDefaultAsync(x => x.ConsultationId == id, ct);
