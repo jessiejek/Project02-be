@@ -893,9 +893,6 @@ public class SyncTests(ApiFixture api) : ApiTestBase(api)
         return id;
     });
 
-    private Task<List<string?>> NumbersOnAsync(string date) =>
-        WithDb(db => db.Bookings.Where(b => b.AppointmentDate == DateOnly.Parse(date)).Select(b => b.QueueNumber).ToListAsync());
-
     [Fact]
     public async Task Queue_node_number_is_kept_and_the_cloud_counter_moves_past_it()
     {
@@ -913,54 +910,47 @@ public class SyncTests(ApiFixture api) : ApiTestBase(api)
         Assert.Equal("S-003", await WithDb(db => ClinicApp.Infrastructure.QueueSequencer.NextAsync(db, DateOnly.Parse("2099-03-01"), "S", default)));
     }
 
+    //JJQR - AI (2026-12-01) - why: owner decision (21 Nov): a printed queue number is NEVER renumbered. A clash keeps BOTH numbers, answers applied + queue_number_clash, and writes
+    // one audit row on each booking for the desk. These four tests still expected the old renumbering and failed ever since.
+    private Task<string?> NumberOfAsync(Guid bookingId) => WithDb(db => db.Bookings.Where(b => b.BookingId == bookingId).Select(b => b.QueueNumber).SingleAsync());
+    private Task<int> ClashRowsAsync(Guid bookingId) => WithDb(db => db.AuditLogs.CountAsync(x => x.EntityId == bookingId && x.Action == "Queue number clash"));
+
+    private async Task AssertClashKeptAsync(JsonElement result, Guid incoming, Guid other, string number)
+    {
+        Assert.Equal("applied", StatusOf(result));
+        Assert.Equal("queue_number_clash", result.GetProperty("reason_code").GetString());
+        Assert.Equal(number, await NumberOfAsync(incoming));
+        Assert.Equal(number, await NumberOfAsync(other));
+        Assert.Equal(1, await ClashRowsAsync(incoming));
+        Assert.Equal(1, await ClashRowsAsync(other));
+    }
+
     [Fact]
-    public async Task Queue_clash_with_an_online_booking_nobody_was_served_under_renumbers_the_cloud_booking()
+    public async Task Queue_clash_with_an_online_booking_nobody_was_served_under_keeps_both_numbers_and_flags_them()
     {
         using var node = await RegisterNodeAsync();
         var online = await CloudBookingAsync("2099-03-02", "R-003", BookingStatus.Confirmed);
         var pid = await PushNewPatientAsync(node);
         var bid = Guid.NewGuid();
-        var since = await MaxSeqAsync();
-
         var r = (await PushAsync(node, Op("booking", bid, QueueBookingDoc(bid, pid, "2099-03-02", "R-003"), "create")))[0];
-        Assert.Equal("applied", StatusOf(r));
-        Assert.Equal("R-003", await WithDb(db => db.Bookings.Where(b => b.BookingId == bid).Select(b => b.QueueNumber).SingleAsync()));
-        var moved = await WithDb(db => db.Bookings.Where(b => b.BookingId == online).Select(b => b.QueueNumber).SingleAsync());
-        Assert.NotEqual("R-003", moved);
-        Assert.StartsWith("R-", moved);
-        Assert.True(int.Parse(moved![2..]) > 3);
-        var numbers = await NumbersOnAsync("2099-03-02");
-        Assert.Equal(numbers.Count, numbers.Distinct().Count());
-        Assert.Equal(1, await WithDb(db => db.AuditLogs.CountAsync(a => a.EntityId == online && a.Action == "Queue number reassigned")));
-
-        // the renumbered online booking reaches the node on pull
-        var changes = await PullAllSinceAsync(node, since);
-        var c = Assert.Single(changes, x => x.GetProperty("aggregate").GetString() == "booking" && x.GetProperty("entity_id").GetString() == online.ToString());
-        Assert.Equal(moved, c.GetProperty("data").GetProperty("booking").GetProperty("queue_number").GetString());
+        await AssertClashKeptAsync(r, bid, online, "R-003");
+        // the next number the cloud gives is past the clash
+        Assert.Equal("R-004", await WithDb(db => ClinicApp.Infrastructure.QueueSequencer.NextAsync(db, DateOnly.Parse("2099-03-02"), "R", default)));
     }
 
     [Fact]
-    public async Task Queue_clash_with_a_booking_already_being_served_renumbers_the_incoming_one()
+    public async Task Queue_clash_with_a_booking_already_being_served_keeps_both_numbers_and_flags_them()
     {
         using var node = await RegisterNodeAsync();
         var live = await CloudBookingAsync("2099-03-03", "S-002", BookingStatus.CheckedIn);
         var pid = await PushNewPatientAsync(node);
         var bid = Guid.NewGuid();
         var r = (await PushAsync(node, Op("booking", bid, QueueBookingDoc(bid, pid, "2099-03-03", "S-002"), "create")))[0];
-        Assert.Equal("merged", StatusOf(r));
-        Assert.Equal("queue_number_reassigned", r.GetProperty("reason_code").GetString());
-        Assert.Contains("queue_number", r.GetProperty("conflict_fields").EnumerateArray().Select(x => x.GetString()));
-        var saved = await WithDb(db => db.Bookings.Where(b => b.BookingId == bid).Select(b => b.QueueNumber).SingleAsync());
-        Assert.NotEqual("S-002", saved);
-        Assert.StartsWith("S-", saved);
-        Assert.Equal(saved, r.GetProperty("current").GetProperty("booking").GetProperty("queue_number").GetString());
-        Assert.Equal("S-002", await WithDb(db => db.Bookings.Where(b => b.BookingId == live).Select(b => b.QueueNumber).SingleAsync()));
-        var numbers = await NumbersOnAsync("2099-03-03");
-        Assert.Equal(numbers.Count, numbers.Distinct().Count());
+        await AssertClashKeptAsync(r, bid, live, "S-002");
     }
 
     [Fact]
-    public async Task Queue_clash_between_two_nodes_first_push_wins()
+    public async Task Queue_clash_between_two_nodes_keeps_both_numbers_and_flags_them()
     {
         using var first = await RegisterNodeAsync();
         using var second = await RegisterNodeAsync();
@@ -969,15 +959,11 @@ public class SyncTests(ApiFixture api) : ApiTestBase(api)
         var b1 = Guid.NewGuid(); var b2 = Guid.NewGuid();
         Assert.Equal("applied", StatusOf((await PushAsync(first, Op("booking", b1, QueueBookingDoc(b1, p1, "2099-03-04", "R-004"), "create")))[0]));
         var r = (await PushAsync(second, Op("booking", b2, QueueBookingDoc(b2, p2, "2099-03-04", "R-004"), "create")))[0];
-        Assert.Equal("merged", StatusOf(r));
-        Assert.Equal("queue_number_reassigned", r.GetProperty("reason_code").GetString());
-        Assert.Equal("R-004", await WithDb(db => db.Bookings.Where(b => b.BookingId == b1).Select(b => b.QueueNumber).SingleAsync()));
-        var numbers = await NumbersOnAsync("2099-03-04");
-        Assert.Equal(numbers.Count, numbers.Distinct().Count());
+        await AssertClashKeptAsync(r, b2, b1, "R-004");
     }
 
     [Fact]
-    public async Task Queue_number_change_on_update_needs_the_current_copy_and_is_reconciled()
+    public async Task Queue_number_change_on_update_needs_the_current_copy_and_a_clash_is_only_flagged()
     {
         using var node = await RegisterNodeAsync();
         var pid = await PushNewPatientAsync(node);
@@ -986,20 +972,17 @@ public class SyncTests(ApiFixture api) : ApiTestBase(api)
         var rv = RowVersionOf(created);
         var other = await CloudBookingAsync("2099-03-05", "R-011", BookingStatus.Confirmed);
 
-        // node re-numbers its booking to R-011 while holding the current copy: it keeps R-011, the unserved cloud booking moves
+        // the node holds the current copy: its number is taken, the clash is flagged, nothing is renumbered
         var ok = (await PushAsync(node, Op("booking", bid, QueueBookingDoc(bid, pid, "2099-03-05", "R-011"), "update", rv)))[0];
-        Assert.Equal("applied", StatusOf(ok));
-        Assert.Equal("R-011", await WithDb(db => db.Bookings.Where(b => b.BookingId == bid).Select(b => b.QueueNumber).SingleAsync()));
-        Assert.NotEqual("R-011", await WithDb(db => db.Bookings.Where(b => b.BookingId == other).Select(b => b.QueueNumber).SingleAsync()));
+        await AssertClashKeptAsync(ok, bid, other, "R-011");
 
         // a stale copy cannot change the number
         var stale = (await PushAsync(node, Op("booking", bid, QueueBookingDoc(bid, pid, "2099-03-05", "R-020"), "update", rv)))[0];
         Assert.Equal("merged", StatusOf(stale));
         Assert.Contains("queue_number", stale.GetProperty("conflict_fields").EnumerateArray().Select(x => x.GetString()));
-        Assert.Equal("R-011", await WithDb(db => db.Bookings.Where(b => b.BookingId == bid).Select(b => b.QueueNumber).SingleAsync()));
-        var numbers = await NumbersOnAsync("2099-03-05");
-        Assert.Equal(numbers.Count, numbers.Distinct().Count());
+        Assert.Equal("R-011", await NumberOfAsync(bid));
     }
+    //JJQR - END
     //JJQR - END
 
     //JJQR - AI (Nov 21, 2026) lookup catalogs are pullable, including the bootstrap backfill

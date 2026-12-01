@@ -1,37 +1,30 @@
-# HANDOFF — Claude → Grok (final version, 25 Nov 2026 evening, Manila time)
+# HANDOFF (updated 1 Dec 2026, Manila time)
 
-This is the same file in all three repos (`Project02-Desktop`, `Project02-be`, `Project02-fe`), on branch **`handoff/claude-to-grok-2026-11-25`**.
+Same file in all three repos (`Project02-Desktop`, `Project02-be`, `Project02-fe`).
 
-**Reading order:**
-1. This file.
-2. `Project02-Desktop/docs/handoff/00-START-HERE.md`. Its section 2 was rewritten to match this file.
-3. `Project02-Desktop/CLAUDE.md`.
+**Reading order:** this file → `Project02-Desktop/docs/handoff/00-START-HERE.md` → `Project02-Desktop/CLAUDE.md`. The older numbered docs are background only. **If anything disagrees, this file wins**; if this file and `git log` disagree, the code wins.
 
-**Older long docs** (`1-SYSTEM-OVERVIEW.md`, `2-OPERATIONS-RUNBOOK.md`, `5-TODO-AND-RISKS.md`, `6-WEB-DESKTOP-PARITY.md`, `7-OFFLINE-MODE-AUDIT.md`) are background only. **If anything disagrees, this file wins.**
+**No passwords, keys or connection strings may go in any repo or in this file** (rule I-5). All three code repos were **publicly readable** on GitHub on 1 Dec 2026.
 
-**No passwords, keys or connection strings are in any repo or in this file.** The owner types every password himself.
-
-**Section K answers every question asked so far. If something isn't covered here, say "not found" and ask the owner; don't guess.**
+**If something isn't covered here, say "not found" and ask the owner; don't guess.**
 
 ---
 
-## 0. TL;DR
+## 0. TL;DR (1 Dec 2026)
 
-- The system is **LIVE** at Grace Medical Clinic (one doctor and a front desk). **The doctor works on the same Windows laptop** where this was developed.
-- **Production right now** (shipped 24 Nov 2026, untouched since):
+- The system is **LIVE** at Grace Medical Clinic (one doctor and a front desk). **The doctor works on the same Windows laptop** where this is developed.
+- **Who did what:** Mac Claude → Windows Claude (until 25 Nov) → **Grok (25–29 Nov, v0.2.46–v0.2.52)** → **Windows Claude again from 1 Dec** (owner: Grok was too slow).
+- **Production:**
 
-  | Part | Live version |
-  |---|---|
-  | Desktop | **v0.2.45** (tag on commit `a0822d1`) |
-  | Backend | `main` = **`e4494a3`** |
-  | Web | `main` = **`bd0f449`** |
+  | Part | Live version | Published (Manila) |
+  |---|---|---|
+  | Desktop | **v0.2.52** (`bf3dcd6`) | 29 Nov, 2:00 AM |
+  | Backend | **`fe6bf2d`** (deploy succeeded) | 29 Nov, 1:36 AM |
+  | Web | **`d4c32e1`** on `main` (Vercel itself not checked) | pushed 29 Nov, 1:41 AM |
 
-- **Next release = desktop v0.2.46 + a web update + a backend update** (the backend now has Mark received, the payment double-save guard and the sync audit: `6267a4d`, `8225d49`, `2b39a80`; no migration). Whether the backend ships tonight is the owner's call (rule 23); see "Pre-merge review" in section E. All the work is committed on the handoff branches, which are already pushed to GitHub.
-- **Ship rules:**
-  - only when the owner says **"ship"**;
-  - only between **11:00 PM and 12:00 midnight Manila**;
-  - **never 8:00 AM–9:00 PM**, even if he insists. Refuse and remind him (rule I-2).
-- **Your first job (J-1):** help the owner check the web change in a Vercel **Preview**, and click through the desktop change in the **QA copy**. Fix what he finds on the handoff branches. Then ship in the window, with the checklist in E.
+- **Nothing is waiting to ship.** Every remote branch is merged into `main`. No database migration since 24 Nov.
+- **Local only (1 Dec):** branch `chore/docs-and-tests-2026-12-01` in each repo: this doc update and test fixes. **No app code.** It needs no release.
+- **Ship rules:** only when the owner says **"ship"**, only **11:00 PM–12:00 midnight Manila**, **never 8:00 AM–9:00 PM**. Refuse at the wrong time (rule I-2).
 
 ---
 
@@ -70,7 +63,7 @@ This is the same file in all three repos (`Project02-Desktop`, `Project02-be`, `
 | What | How | Notes |
 |---|---|---|
 | Backend | `dotnet run --project src/ClinicApp.Api --no-launch-profile` with env `ASPNETCORE_ENVIRONMENT=Development`, `Database__Provider=Sqlite`, `ConnectionStrings__DefaultConnection=Data Source=<temp file>.db`, `Jwt__Secret=<random 48 bytes, base64>`, `ASPNETCORE_URLS=http://localhost:5055` | Development seeds **fake** accounts `admin@ / staff@ / doctor@ / patient@clinic.test`. Their password is the constant `DevPassword` in `src/ClinicApp.Infrastructure/DevDataSeeder.cs`. Never type it for the owner; point him to the file. |
-| Web | `npm install`, then `npm run dev` (env names in `.env.example`) | Needs **Node 20+**. The Windows PC has Node 16: `npx tsc --noEmit -p .` works, but `next dev` and `npm run test:unit` don't. |
+| Web | `npm install`, then `npm run dev` (env names in `.env.example`) | Needs **Node 20+**. The Windows PC's default is Node 16, but `%LOCALAPPDATA%\nvm\v22.12.0\node.exe` is there: run `next dev --webpack` and the tests with it. |
 | Desktop dev build | `dotnet build ClinicNode/ClinicNode.App/ClinicNode.App.csproj -f net10.0-windows10.0.19041.0` | Mac target only on a Mac. Tests: `dotnet test ClinicNode/ClinicNode.Tests` and `dotnet test ClinicNode/ClinicNode.Api.Tests`. **Never `dotnet test ClinicNode.slnx` on Windows** (it tries the Mac target and errors). |
 | **Desktop QA copy** (safe on the doctor's laptop) | Worktree `D:\sidequest\Project02-Desktop-qa`. Its `Platforms/Windows/Package.appxmanifest` Identity Name is changed to `ph.clinicnode.qa` (own data folder; **never commit that**). Copy changed files in from the main checkout **and touch their timestamps**, then publish: `dotnet publish ClinicNode/ClinicNode.App/ClinicNode.App.csproj -f net10.0-windows10.0.19041.0 -c Release -r win-x64 --self-contained true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -p:ClinicWindowsOnly=true -p:ApplicationId=ph.clinicnode.qa -o C:\Users\Public\ClinicNodeQA\app-qa`. Run `C:\Users\Public\ClinicNodeQA\app-qa\ClinicNode.App.exe` with env `CLINIC_NODE_CLOUD_URL=http://localhost:5055`. | Talks only to the local fake-data backend. **The doctor's real app is `%LOCALAPPDATA%\Programs\Clinic Node\ClinicNode.App.exe`. Never stop or touch it.** When stopping a QA app, filter processes by the path `C:\Users\Public\ClinicNodeQA\`. |
 | Sample data (QA server) | Fake patient **"Ana Santos"** has a visit on **2026-11-25** with 2 prescription lines, a lab request (CBC, Chest X-ray PA) and an issued medical certificate. That visit also has test uploads. | Only on the local SQLite QA database (Claude's temporary folder). It may not exist on another machine; recreate it through the app if needed. |
@@ -167,6 +160,33 @@ This is the same file in all three repos (`Project02-Desktop`, `Project02-be`, `
 
 ---
 
+### Grok session, 25–29 Nov 2026 (all shipped)
+
+Work was tracked by "GAV" numbers in the commit messages. `git show <hash>` has the full reason for each.
+
+| What | Backend | Web | Desktop | Shipped in |
+|---|---|---|---|---|
+| Upload title pre-filled; upload times in Manila time (web) | – | 4d033ac | 2283986 | v0.2.46 |
+| Old bugs: Sig line, "Consultation saved" fee, "Replace it?" prescription question, iPad print windows | – | 1a83ebf, cde95ec, 107bfdb, 185e7fe | b6a74bc, b79fe4a | v0.2.46 |
+| **GAV-2** Needs attention grouped by visit date (30 days) | – | c7d9587 | 6cc9794 | v0.2.46 |
+| Doctor **Mark received** (cash, exact amount, no OR); the second save of a payment gets 409; offline payments audited on sync | 6267a4d, 8225d49, 2b39a80 | 7735765, 8c29d90 | 46ab544, a328346 | v0.2.46 |
+| **GAV-4** Earlier-day patients, Move to today; 4b own "Earlier days" card; 4c lists fold; web "Take a picture" | ae1038e | f7e064e, a85835f, 030d5a5 | 3401f5a, f0d14f4, 985c474 | v0.2.47–v0.2.49 |
+| **GAV-8** old queue-number blocks refused (410), so a day can't start at R-041 again | 67b8d70 | – | – | 26 Nov deploy |
+| **GAV-10** Edit patient details (consult header + chart) | – | 2f71932 | afbf808 | v0.2.49 |
+| **GAV-11** Wrong patient? moves ONE visit to a new or existing patient | ac9cc68 | 5ce23b8 | 3466914 | v0.2.49 |
+| **GAV-12** Merge to existing patient (doctor + admin; admin Unmerge) | 8ff3974, 549d893 | 4369816 | aa7a6eb | v0.2.49 |
+| **GAV-14** bigger A5 prescription, up to 6 medicines per page | – | b2a13aa | c36107b | v0.2.49 |
+| Follow-ups due today: own reminder card, never queued | – | 2232e17 | 9b4011a | v0.2.50 |
+| Medical certificate: Print as **Paragraph \| List**; List = Numbers or Bullets | – | 05bf41f | 0df7817 | v0.2.51 |
+| Long prescription: header and footer on every page | – | f94a16b | a2e4943 | v0.2.52 |
+| Medicines keep the order entered (lines stamped 1 ms apart, no column) | fe6bf2d | d4c32e1 | bf3dcd6 | v0.2.52 |
+
+### Windows Claude, 1 Dec 2026 (local branch, not pushed)
+- **Tests only:** print-form comparison ignores line endings; two sync sign-in tests use the current date (the fake server's 21 Nov date had passed the 7-day offline limit); the offline queue test follows the 24 Nov rule (day starts at R-001); four backend queue-clash tests follow the 21 Nov rule (a printed number is never renumbered, only flagged).
+- **Docs:** this file and START-HERE.
+
+---
+
 ## C. Database
 
 **How it deploys**
@@ -232,54 +252,75 @@ Release builds default to the live server address, with demo off.
 
 ## E. Releases
 
-**Live (shipped 24 Nov 2026):** desktop v0.2.44 → **v0.2.45**; backend `e4494a3`; web `bd0f449`.
+**Live:** see section 0. **Next release:** none planned. The next desktop tag is **v0.2.53**.
 
-**Next release: desktop v0.2.46 + web update + backend update (no migration; the desktop does not need it to build or run; web and desktop Mark received need it to work).**
+**Release history since 25 Nov (workflow start, Manila)**
 
-| Part | What ships | Branch / commits |
+| Version | When | Inside 11 PM–midnight? |
 |---|---|---|
-| Desktop v0.2.46 | `7665d5b, 43c28cc, 93409be, 5a454cf` (local `main`) + `e3b0478, 4bf153a, dddf74a, 2283986, b6a74bc, b79fe4a` (code) + docs | `handoff/claude-to-grok-2026-11-25` (desktop) |
-| Web | `2e42d58` (features) + `682d9e2` (review fixes) + `4d033ac` (upload title + Manila times) + `05e9770` (lint fix) + `1a83ebf` (Sig) + `cde95ec` (fee) + `107bfdb` (Rx replace question) + `185e7fe` (iPad print) + `e6093c2` (lint) + `HANDOFF.md` | `handoff/claude-to-grok-2026-11-25` (web) |
-| Backend | `6267a4d` (Mark received endpoint) + `8225d49` (review fixes) + `2b39a80` (staff confirm guard + sync audit) + `HANDOFF.md`. No migration, no startup/config change. A push to `main` runs `deploy-backend.yml` (restarts the live server). Ship it **first**, then web, then the desktop tag. | `handoff/claude-to-grok-2026-11-25` (backend) |
+| v0.2.46 | 25 Nov, 10:12 PM | no |
+| v0.2.47 | 25 Nov, 11:54 PM | yes |
+| v0.2.48 | 26 Nov, 7:11 AM | no |
+| v0.2.49 | 26 Nov, 9:12 PM | no |
+| v0.2.50 | 27 Nov, 8:10 AM | no (clinic hours) |
+| v0.2.51 | 27 Nov, 10:50 PM | no |
+| v0.2.52 | 29 Nov, 1:41 AM | no |
 
-**Held back on purpose:**
-- `SyncResultPage` ("Sync now" progress) still answers before it closes. It shows the result in place; decide with the owner.
-- Server-side enforcement of the app-only upload rules (no dead visits, max 10 files, title required). The server already enforces the visit, the patient, the type, the 10 MB limit and access.
-- Mac A5 paper default; backups; faster hosting.
+Backend deploys: 25 Nov 10:12 PM and 11:46 PM, 26 Nov 9:04 PM, 29 Nov 1:36 AM. Rule I-2 was not changed; the docs record no exception for these.
 
-**Checklist (only after "ship", only 11:00 PM–12:00 midnight Manila; say the current Manila time before each step)**
-1. ☐ Steps J-1 and J-3 (desktop QA copy) are done, or the owner explicitly said ship anyway. J-2 (iPad check) is done on the Preview before the ship, or right after it on production (test patient only).
-2. ☐ **Desktop:**
-   - `git fetch`; confirm GitHub `main` is still `a0822d1` and local `main` is `5a454cf`.
-   - `git checkout main`, then `git merge --ff-only handoff/claude-to-grok-2026-11-25`.
-3. ☐ Build: `dotnet build ClinicNode/ClinicNode.App/ClinicNode.App.csproj -f net10.0-windows10.0.19041.0` → 0 errors.
-4. ☐ Tests: `dotnet test ClinicNode/ClinicNode.Tests` and `dotnet test ClinicNode/ClinicNode.Api.Tests` → only the known failures (F).
-5. ☐ `git tag v0.2.46`, then `git push origin main v0.2.46`.
-   - Exact refs: allowed. **Never** `--all` / `--tags`.
-   - Wait about 20–25 min, then confirm a new `Project02-releases` commit with 0.2.46, and give the owner the installer links.
-6. ☐ **Web, same window:** in `Project02-fe`: `git fetch`; confirm `main` = `bd0f449`; `git checkout main`; `git merge --ff-only handoff/claude-to-grok-2026-11-25`; `git push origin main`. Vercel deploys in about 1 min. Check the doctor chart and a consultation's Lab Orders right after.
-7. ☐ **Do NOT touch backend `main`.**
-8. ☐ After the doctor's laptop updates (silently), a quick smoke test after hours, then update START-HERE section 2 ("SHIPPED …").
+**Held back on purpose**
+- `SyncResultPage` ("Sync now" progress) still answers before it closes. Decide with the owner.
+- The server does not enforce the app-only upload rules (no dead visits, 10 files, title).
+- Mac A5 paper default; backups; faster hosting; a Windows-only release workflow (needs the owner's OK).
+
+**Checklist (only after "ship", only 11:00 PM–12:00 midnight Manila; say the Manila time before each step)**
+1. ☐ The owner has seen the change (QA copy or local web), or said ship anyway.
+2. ☐ `git fetch` in every repo that ships; the branch must fast-forward onto GitHub `main`.
+3. ☐ Build on Windows: `dotnet build ClinicNode/ClinicNode.App/ClinicNode.App.csproj -f net10.0-windows10.0.19041.0` → 0 errors.
+4. ☐ Tests → **0 failures** (section F). Web: `npx tsc --noEmit -p .`
+5. ☐ **Order: backend → web → desktop tag.** The desktop build compiles against backend `main`. Skip a repo with no code change (a backend push restarts the live server).
+6. ☐ Desktop: `git tag vX.Y.Z`, then `git push origin main vX.Y.Z`. Never `--all` / `--tags`. Wait 20–25 min and confirm the new commit in `Project02-releases`.
+7. ☐ Smoke test after hours, then update section 0, the history above and START-HERE section 2.
 
 **Rollback**
-- **Desktop:** `git revert` the bad commits, tag **v0.2.47** (it must be higher; see D), and push in the window. The v0.2.45 installer stays in `Project02-releases` for a manual reinstall.
-- **Web:** Vercel → Deployments → **Promote** the previous production deployment (instant), or revert + push.
-- **Backend:** nothing shipped. If ever needed: revert on `main` + push in the window (migrations are additive).
+- **Desktop:** `git revert`, then a **higher** tag (the updater only installs newer versions). The last 3 installers stay in `Project02-releases`.
+- **Web:** Vercel → Deployments → Promote the previous one, or revert + push.
+- **Backend:** revert on `main` + push, in the window. Migrations are additive.
 
 **Kept on purpose (don't remove)**
 
 | What | Why |
 |---|---|
 | `IPrintDocumentFactory.PrescriptionAsync(bookingId)` | default = newest group; the consult screen and Today use it |
-| Default interface methods: `IDoctorPatientsService.DownloadFileAsync` / `UploadFileAsync` (return null / false), `IApiClient.DownloadAsync` / `UploadAsync` (throw) | the offline local implementation means "needs Online mode"; test doubles need no change |
+| Default interface methods `DownloadFileAsync` / `UploadFileAsync` / `DownloadAsync` / `UploadAsync` | offline = "needs Online mode"; test doubles need no change |
 | `DoctorPatientChartPage.OpenAsync(…, tab: "reprint")` | opens the Reprint view (not a tab) |
 | `ConsultSteps` defaults | null `consult_required` = Clinical notes; the fee is always required |
 | Patient self-registration code | closed by `Registration__PatientSelfSignUp=false`, not deleted |
-| `TemplatesLiveServerQaTests.cs` | opt-in; returns at once unless `CLINIC_QA_SERVER` is a localhost URL |
+| The unreachable queue-block code after the 410 in `SyncController` | one-line undo (GAV-8) |
+| `TemplatesLiveServerQaTests.cs` | opt-in; localhost only |
 
 ---
 
 ## F. Current state
+
+**Tests and builds on the Windows laptop, 1 Dec 2026 (with the test fixes on `chore/docs-and-tests-2026-12-01`)**
+
+| What | Result |
+|---|---|
+| Windows app build (`bf3dcd6`) | 0 errors |
+| `ClinicNode.Tests` | **545 pass, 0 fail**, 6 skipped |
+| `ClinicNode.Api.Tests` | **151 pass, 0 fail** |
+| Backend | **573 pass, 0 fail** |
+| Web | `tsc` clean. Unit tests can't run here (Node 16); on 25 Nov Grok reported 13 old failures |
+| Mac | built by every release; not checked separately |
+
+**Not recorded anywhere:** a Windows click-through or a real-iPad check of v0.2.46–v0.2.52. Claude has not clicked through them.
+
+**Open issues:** no backups (database or `App_Data/uploads`); public repos; one page causes ~9 server 403s per load (not identified); web can't print the PTR; two offline computers can issue the same queue number (kept and flagged by design); Mac print defaults to US Letter; no password-reset email or uptime monitor; slow US host.
+
+### Notes written 25–26 Nov (history)
+
+The table below is what Grok and Claude recorded at the time. Where it says "this release", "not pushed", "PENDING" or lists known failing tests, **it is history**: all of it has shipped, and the tests above are current.
 
 | Area | State |
 |---|---|
@@ -299,6 +340,7 @@ Release builds default to the live server address, with demo off.
 | **Follow-ups decided by Jessie (25 Nov): "just trap the 2nd transaction"; offline audit OK "as long as it is synced"** | **RESOLVED.** (1) Backend `2b39a80`: staff `POST /api/payments/{id}/confirm` uses the same claim-inside-a-transaction guard as Mark received (shared `ClaimUnpaidAsync`): whichever save lands second — staff vs doctor, or two desks — gets **409 `not_unpaid` "This visit is no longer unpaid (it was just recorded)."** and changes nothing. A payment already Paid is now refused the same way (before, Paid → Paid passed the state machine and **overwrote** it). Waived/Refunded answers, OR rules and normal staff behaviour unchanged. Web `8c29d90` + `e230be5`: the Record payment box closes, the sentence shows under Next step, the page reloads to Paid (QA on the fake stack: box open → doctor marks received → desk taps Record payment → that sentence, PAID, payment unchanged). Desktop `a328346`: the same sentence in the Record payment box (normal refusal, no OR field, no local fallback; the reserved OR is dropped as for an OR clash). (2) Verified: offline Mark received is queued as one payment `confirm` and the pushed snapshot has Paid · Cash · doctor · Mark received note (desktop test). The cloud did **not** write an audit row on sync before; backend `2b39a80` adds one on Unpaid → Paid: "Paid (marked by doctor, synced from desktop)" or "Paid (synced from desktop)" for any offline Record payment (once; a re-sent op adds nothing). Additive, no migration. Both fixes are backend changes, so they ship only with the backend deploy, which is still **pending Jessie's decision** (rule 23 stands until then); with the old server, web/desktop behave exactly as before. Tests: backend 536 pass / 4 old queue-clash; web unit 338 pass / 13 old; desktop Api 134 pass / 1 old (`PaperQueueTests`); scratch Core 11 pass / 1 skip. Notes: online staff Record payment itself still writes no audit row (unchanged, as before); a sync push that lands at the very moment of an online save is not covered by the claim (sync keeps its existing single-writer rule and flags overwrites for review). |
 | **Pre-merge review (25 Nov ~10 PM, owner: "before we merge them all to main, can you code review before merging???")** | Reviewed the full diff that would land on `main`: desktop `a0822d1..ff3705b`, backend `e4494a3..6b7f327`, web `bd0f449..26c320a` (+ this doc commit). `main` has not moved; every branch fast-forwards. **Builds:** desktop Core/Data/Sync/Api (Release) and **ClinicNode.App (net10.0 library TFM, shared code without `#if WINDOWS`) compile with 0 errors against backend `main`** in the CI layout; App warnings unchanged vs `main` (40 = 40); no `#if` blocks added; `release-desktop.yml` unchanged; the version comes from the tag (`v0.2.46`), so the csproj's 0.2.7 needs no bump (a manual workflow_dispatch would build 0.2.7, as before). Web `tsc` clean, `next build` OK, eslint on changed files 0 errors (12 old warnings, all also on `main`). **Tests:** backend 536 pass / 4 old queue-clash; web unit 338 pass / 13 old; desktop **full ClinicNode.Tests 491: 485 pass / 6 skip / 0 fail** (Linux box; `PrintDefaultPreviewsTests.cs` left out — it needs MAUI image types the net10.0 build lacks); ClinicNode.Api.Tests 134 pass / 1 old (`PaperQueueTests`); scratch 11 pass / 1 skip. **Still to do by a person:** Windows click-through (J-3) and iPad print (J-2); a Mac Catalyst build failure blocks the Windows publish (Mac job `needs: windows`, publishes both). **Order if all three ship:** backend first (web/desktop Mark received and the 409 message need it; with the old server they say "needs the updated clinic server"), then web, then `git tag v0.2.46`. Ship window: 11:00 PM–12:00 midnight Manila (rule 2). |
 | **Leftover patients — "Not finished on an earlier day" (GAV-4, 25 Nov ~11 PM, owner approved the pro mockup: "apply it also in web please")** | Branch **`feature/gav4-leftover-patients`** in all three repos (off the handoff branch; **not pushed**, bundles in `out-patches/`). A patient left Waiting / On hold / In consultation when the day ended used to vanish from every Today screen at midnight. Now, inside the queue card, under today's queue and above Needs attention: amber **"⚠ Not finished on an earlier day · N patients"**, one header per earlier date (Manila; **most recent open, older closed**, last **30 days**), the same columns as the queue plus a date chip, and per row **Continue** (solid teal), **Move to today** (outline), **Mark no-show** (red link, confirm first). Shown on: web doctor dashboard + Appointments → Today + staff `/staff/queue`; desktop doctor Today + Appointments → Today + staff Queue. **Default scope (owner can change):** a doctor sees their own leftovers; staff/admin see the clinic's (same as each role's today queue). Staff dashboard does not show it (staff Queue page only). Staff **Continue** opens the booking (staff don't consult); doctor Continue opens / starts the consultation. **Backend:** `GET /api/queue/leftovers` (CheckedIn / OnHold / InProgress, date before today, ≥ today−30, has a queue number; no schema change) and `PUT /api/queue/{id}/move-to-today` (**same booking row** — consultation, payment, files stay linked; status kept; new queue number for today from the normal sequencer; audit "Moved to today"; transaction + conditional claim → two moves at once give one 200 and **409** for the rest; 409 `already_booked_today` when the patient already has a live/pending/confirmed booking today). No-show reuses `PUT /api/queue/{id}/no-show`. Sync push: an old node copy can't move the booking back to its old date (appointment_date kept like queue_number). **Desktop:** `LeftoverGroups` / `ILeftoverQueueService` (online-first; offline lists from the local DB and no-show goes through the outbox; **Move to today needs the clinic server** and says so offline); the today-only check in Start consultation (Api + local) now also accepts the doctor's own leftover. No migration. **Verified on the box:** backend 542 pass / 4 old queue-clash (new `LeftoverQueueTests` + a SyncTests case); web `tsc`, `next build`, unit 344 pass / 13 old; desktop ClinicNode.Tests 488 pass / 6 skip, ClinicNode.Api.Tests 137 pass / 1 old (`PaperQueueTests`); ClinicNode.App net10.0 TFM compiles (0 errors). Local fake stack (Chromium, visits made on Nov 23 / 24 under faketime): section, groups, Move to today (toast "moved to today as R-007", row leaves, appears in today's queue), Mark no-show (modal closes first, toast), Continue → consultation; screenshots `clinic-qa/shots/gav4-*.png`. **Not verified:** Windows build of ClinicNode.App (the WinUI XAML compiler is a Windows exe — can't run on Linux) and Windows click-through (J-3); iPad Safari touch (J-2). **Ship order:** backend first (or together). Web and desktop hide the section on an old server (404) and Move to today says it needs the updated server. |
+| **Earlier days layout (GAV-4b, 26 Nov ~7 AM, owner t78u "yesterday's queue should not cross over TODAY's" + t79u "UNDER NOVEMBER 25 → Queue → list, → Needs attention → list, APPLY TO BOTH")** | Branch **`feature/gav4-day-groups`** (web + desktop, off main = v0.2.47; backend unchanged). The amber block is gone from inside today's card. Today's card shows **today only**: today's queue + **"Needs attention · Today"** (flat list). Under it, a separate **"Earlier days"** card: one header per earlier date ("▾ Wed, Nov 25 · 2 in queue · 1 needs attention"; most recent open, older closed), and inside it **"Queue · N patients"** (that day's leftovers, same Continue / Move to today / Mark no-show) and, on the doctor Today page, **"Needs attention · N items"** (that day's unpaid / finish-chart items, same Mark received / Finish chart). Same card (Queue only) under today's list on Appointments → Today (moved OUT of the list section) and on the staff Queue. Hidden when no earlier day has anything. Rules: web `earlierDays()` in `leftover-queue.ts`, desktop `EarlierDays` in `LeftoverQueue.cs`. No schema/API change. |
 
 ---
 
@@ -405,53 +447,32 @@ Release builds default to the live server address, with demo off.
 | 20 | Migrations additive only; a DROP needs the owner + a backup + the manual tick. | live data |
 | 21 | Never touch a database directly for QA; use the app or the local fake server. Repo test scripts must be opt-in and localhost-only. | live data |
 | 22 | The QA copy (`ph.clinicnode.qa`) and its manifest change are **never committed**. | it would change the real app's identity |
-| 23 | Don't merge or push backend `main` for this release unless the owner says so (it now has Mark received + the payment guard + the sync audit; owner 25 Nov 9:34 PM: "before we merge them all to main, can you code review before merging"). **Mark received needs the new backend — whether to change this rule is PENDING Jessie's decision (see the Mark received row); until he decides, this rule stands.** | avoids a pointless server restart |
+| 23 | Don't push a repo's `main` when it has no code change for the release (a backend push restarts the live server). The 25 Nov "don't push backend main" rule was for v0.2.46 only and is over. | avoids a pointless restart |
 | 24 | **Users: Windows (Clinic Node desktop app) + iPad (the WEBSITE in Safari). No iPad app. Mac is not a user platform.** Every web change must work in iPad Safari (portrait and landscape, touch, no hover). All dev/QA on the Windows laptop (`D:\sidequest\…`); no Mac build step. | owner, 25 Nov 2026 |
 | 25 | **Needs attention groups by visit date**: today open, older dates collapsed, 30-day window, items stay until cleared. Web `src/lib/attention-groups.ts` and desktop `AttentionGroups.cs` keep the same rules. | owner, GAV-2 mockup, 25 Nov 2026 |
 | 26 | **Leftover patients ("Not finished on an earlier day")**: earlier-day Waiting / On hold / In progress visits, 30-day window, most recent date open, older closed; Move to today keeps the same booking (new number, audit row, 409 on a race); doctor = own, staff = clinic (default, owner can change). Web `src/lib/leftover-queue.ts` and desktop `LeftoverQueue.cs` keep the same rules. | owner, GAV-4 pro mockup, 25 Nov 2026 |
+| 27 | **A printed queue number is never renumbered.** A clash keeps both numbers and is flagged for the desk (21 Nov). Every day starts at R-001 / S-001; no reserved blocks (24 and 26 Nov). | owner |
+| 28 | **Wrong patient?** = doctor (own visits) and admin only, online only, syncs first; completed and paid visits can be moved; no automatic slip reprint. | owner, 26 Nov |
+| 29 | **Merge to existing patient** = doctor and admin, not the front desk; the existing record is kept; Unmerge is admin only and moves no visits back. | owner, 26 Nov |
+| 30 | Follow-ups due today are **reminders only**: own card, never queued, not in Needs attention. | owner, 27 Nov |
+| 31 | Medical certificate diagnosis: **Paragraph \| List**; List = Numbers (default) or Bullets. Print-time choice, no column. | owner, 27 Nov |
+| 32 | Prescription: bigger print; header and footer on every page; medicines in the order the doctor entered them. | owner, 26–29 Nov |
 
 ---
 
 ## J. Next steps (priority order)
 
-1. **Check the web change (Vercel Preview).**
-   - Vercel already builds a Preview for the pushed web handoff branch: Vercel dashboard → Project02-fe → Deployments → branch `handoff/claude-to-grok-2026-11-25`.
-   - **The Preview talks to the LIVE API, so use a TEST patient only, never a real patient.**
-   - Sign in as the doctor; the owner types the password.
-   - Check:
-     - a consultation → step 4 Lab Orders: Upload results is top right; 75/25; upload 1 file, then 3; the pop-up can't close while sending; files appear on the right;
-     - "Patient chart" opens in a new tab; uploading there and coming back refreshes the right panel;
-     - the chart: a visit's Results & files + Upload; no Upload on cancelled visits; the Lab Results / Documents Visit column + Open; Reprint lists each prescription, lab request and certificate;
-     - a narrow window: the tests show before the uploads.
-   - If no test patient exists, ask the owner how he wants to create one (Admin → Patients → Add). Don't use real data.
-2. **iPad check on the website** (once the web change is reachable from the iPad: the Vercel Preview, or production after the ship).
-   - **The Preview uses the LIVE API** (and so does production): **TEST patient only**, never a real patient. Uploads can't be deleted (K), so keep test uploads few and clearly named.
-   - Safari on a **real iPad**; sign in as the doctor (the owner types the password).
-   - Check:
-     - consultation → step 4 Lab Orders → Upload results, in **portrait and landscape** (layout, buttons reachable, pop-up usable);
-     - upload a **photo taken with the iPad camera** (iPad photos are HEIC): it **must arrive as JPG** (the server accepts PDF/JPG/PNG only);
-     - **Open** a file;
-     - **Reprint**, and print via **AirPrint**: the print window must open straight away with "Preparing the print…" (fix `185e7fe`); if Safari still blocks it, the page says "Allow pop-ups for this site". Also try Print Preview → Print and the consultation's Print Rx.
-3. **Desktop click-through in the QA copy** (after clinic hours). Start the local backend + QA app (A).
-   - Check:
-     - consult → Lab Orders upload; Cancel is blocked while sending;
-     - chart → visit Details → Upload, and the file shows only there;
-     - Reprint → patient card, Prescription 1/2, lab request, certificate (fake "Ana Santos", 25 Nov);
-     - Cancel booking, Record payment, Reschedule, Register patient, Prescription edit/template, an Admin dialog: each closes cleanly, with no full-window overlay;
-     - Templates: delete then edit; double-tap.
-   - Fix anything on the handoff branches (desktop or web), commit, and push **only** the handoff branch by exact name.
-4. **Ship in the window** with checklist E: backend (if the owner ships it; see rule 23) → web → desktop v0.2.46.
-5. **Smoke test after the update** (after hours); update START-HERE section 2.
-6. **Prescription-overwrite warning: DONE in this release** (owner, 25 Nov: "fix all"): web `107bfdb`, desktop `b6a74bc` (F). After the release, check it live with a test patient; a later option is making "New Prescription" load and edit the visit's existing lines (owner's call).
-7. **Make the Windows test run green:**
-   - `GoldenParityTests`: normalize line endings (e.g. `.gitattributes` `*.json text eol=lf` for the golden files, or compare ignoring `\r`).
-   - Update or delete the stale `PaperQueueTests` case.
-8. **Backups** for the database **and `App_Data/uploads`** on the host. Plan it with the owner; he runs the tools (`accounts-tools`).
-9. Find the page causing ~9 server 403s per load; decide `SyncResultPage`; optionally have the server enforce the app-only upload rules (dead visits, 10 files); Mac A5 default; password-reset email; uptime monitor; faster hosting.
+1. **Backups** of the live database and `App_Data/uploads`. Plan with the owner; he runs the tools (`accounts-tools`) and types every password.
+2. **Decide on the public repos.** If they become private, first check that the release tokens (`BE_READ_TOKEN`, `RELEASES_TOKEN`) and Vercel still work. `Project02-releases` must stay public (the updater reads it).
+3. **Click-through** of v0.2.46–v0.2.52 on Windows (QA copy, after clinic hours) and on a real iPad in Safari (test patient only; uploads can't be deleted; camera photos must arrive as JPG; AirPrint).
+4. Commit / merge `chore/docs-and-tests-2026-12-01` when the owner says so. Docs and tests, plus app changes: the Windows freeze fix (desktop) and the medical certificate Recommendations list + text one line below the labels (desktop AND web), the Earlier days table (desktop), and page 2+ of every print plus web-prints-like-desktop (desktop AND web); ship web and desktop together, see START-HERE section 2: it goes out with the next release; click through it on Windows first.
+5. Find the page causing ~9 server 403s per load; decide `SyncResultPage`; have the server enforce the upload rules; password-reset email; uptime monitor; faster hosting.
 
 ---
 
 ## K. Questions already asked and answered (don't re-ask)
+
+Written 25 Nov for v0.2.46; answers about that release (branches, "ahead of main", "did 25 Nov need backend changes") are history.
 
 | Question | Answer |
 |---|---|
@@ -472,15 +493,6 @@ Release builds default to the live server address, with demo off.
 
 ---
 
-## Starter prompt for Grok (the owner pastes this)
+## Starting a new AI session
 
-> You are taking over a LIVE clinic system from Claude. Read before doing anything:
-> 1. In each repo — Project02-Desktop, Project02-be, Project02-fe (github.com/jessiejek) — check out `handoff/claude-to-grok-2026-11-25` and read `HANDOFF.md` fully (same file in each), then `Project02-Desktop/docs/handoff/00-START-HERE.md` and `Project02-Desktop/CLAUDE.md`.
-> 2. Section K answers the questions already asked; don't re-ask them. If something truly isn't covered, write "not found" and ask; don't guess.
-> 3. Don't redo finished work (B, E, F). Treat every rule in section I as fixed; ask the owner before changing any.
-> 4. Ship only when the owner says "ship" AND it is 11:00 PM–12:00 midnight Manila. NEVER 8:00 AM–9:00 PM. If he says "ship" at the wrong time, refuse, tell him the Manila time and when the window opens, and hold firm. Say the Manila time before every ship step.
-> 5. Push exact refs only; never `--all` or `--tags`. Never touch backend `main` for this release.
-> 6. The owner types all passwords. Never ask for, print, store or commit passwords, keys, tokens, connection strings or real patient data. A Vercel Preview uses the live API: test patients only.
-> 7. Don't test on screen while the doctor uses the Windows laptop; never stop her app; use the QA copy + local fake-data backend (section A).
-> 8. Plain English, short bullets, proof before "done". Say exactly where a UI control goes before building it.
-> Reply first with 5 short bullets: production state, what's waiting to ship, the ship rules, what is not verified yet, and next step #1. Then wait for the owner's OK and start with section J step 1.
+> You are working on a LIVE clinic system. Read `HANDOFF.md`, then `Project02-Desktop/docs/handoff/00-START-HERE.md` and `Project02-Desktop/CLAUDE.md`. Check `git log` for anything newer than this file. Don't redo finished work and don't change section I without asking the owner. Never push `main`, push a tag or deploy unless the owner says "ship" and it is 11:00 PM–12:00 midnight Manila. The owner types all passwords. Never test on screen while the doctor uses the laptop. Reply first with 5 short bullets on what is live, what is waiting, the ship rules, what is not verified, and the next step.
