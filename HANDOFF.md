@@ -24,7 +24,7 @@ Same file in all three repos (`Project02-Desktop`, `Project02-be`, `Project02-fe
 
 - **Nothing is waiting to ship.** Every remote branch is merged into `main`. No database migration since 24 Nov.
 - **Local only (1 Dec):** branch `chore/docs-and-tests-2026-12-01` in each repo: this doc update and test fixes. **No app code.** It needs no release.
-- **Ship rules:** only when the owner says **"ship"**, only **11:00 PM–12:00 midnight Manila**, **never 8:00 AM–9:00 PM**. Refuse at the wrong time (rule I-2).
+- **Ship rules:** only when the owner says **"ship"**, only **9:00 PM–12:00 midnight Manila**, **never 8:00 AM–9:00 PM**. Refuse at the wrong time (rule I-2).
 
 ---
 
@@ -273,7 +273,7 @@ Backend deploys: 25 Nov 10:12 PM and 11:46 PM, 26 Nov 9:04 PM, 29 Nov 1:36 AM. R
 - The server does not enforce the app-only upload rules (no dead visits, 10 files, title).
 - Mac A5 paper default; backups; faster hosting; a Windows-only release workflow (needs the owner's OK).
 
-**Checklist (only after "ship", only 11:00 PM–12:00 midnight Manila; say the Manila time before each step)**
+**Checklist (only after "ship", only 9:00 PM–12:00 midnight Manila; say the Manila time before each step)**
 1. ☐ The owner has seen the change (QA copy or local web), or said ship anyway.
 2. ☐ `git fetch` in every repo that ships; the branch must fast-forward onto GitHub `main`.
 3. ☐ Build on Windows: `dotnet build ClinicNode/ClinicNode.App/ClinicNode.App.csproj -f net10.0-windows10.0.19041.0` → 0 errors.
@@ -426,7 +426,7 @@ The table below is what Grok and Claude recorded at the time. Where it says "thi
 | # | Rule / decision | Why |
 |---|---|---|
 | 1 | Never tag, deploy, merge into `main` or push `main` without the owner saying "ship" / "release" / "push". | live clinic |
-| 2 | **Ship only 11:00 PM–12:00 midnight Manila. NEVER 8:00 AM–9:00 PM.** "Ship" = pushing `main` in any repo, a `v*` tag, merging into `main`, or running a deploy/release workflow. **If the owner says "ship" outside the window: refuse, say the current Manila time and when the window opens, and hold firm even if he insists.** Say the Manila time before every ship step. Pushing a non-main branch by exact name is fine any time. | deploys restart the server; Windows updates silently mid-consult |
+| 2 | **Ship only 9:00 PM–12:00 midnight Manila (window changed by the owner on 1 Dec 2026: was 11 PM; the clinic closes at 8 PM). NEVER 8:00 AM–9:00 PM.** "Ship" = pushing `main` in any repo, a `v*` tag, merging into `main`, or running a deploy/release workflow. **If the owner says "ship" outside the window: refuse, say the current Manila time and when the window opens, and hold firm even if he insists.** Say the Manila time before every ship step. Pushing a non-main branch by exact name is fine any time. | deploys restart the server; Windows updates silently mid-consult |
 | 3 | Push exact refs only (`git push origin <branch>`, or `git push origin main v0.2.46` at ship time). Never `--all` / `--tags`. | avoid accidental deploys |
 | 4 | Batch work into one release. | each release = 20–25 min + a silent update |
 | 5 | **The owner types all passwords.** Never ask for, type, repeat, log or commit one. No real patient data in logs, commits or tests. | security, privacy law |
@@ -495,4 +495,4 @@ Written 25 Nov for v0.2.46; answers about that release (branches, "ahead of main
 
 ## Starting a new AI session
 
-> You are working on a LIVE clinic system. Read `HANDOFF.md`, then `Project02-Desktop/docs/handoff/00-START-HERE.md` and `Project02-Desktop/CLAUDE.md`. Check `git log` for anything newer than this file. Don't redo finished work and don't change section I without asking the owner. Never push `main`, push a tag or deploy unless the owner says "ship" and it is 11:00 PM–12:00 midnight Manila. The owner types all passwords. Never test on screen while the doctor uses the laptop. Reply first with 5 short bullets on what is live, what is waiting, the ship rules, what is not verified, and the next step.
+> You are working on a LIVE clinic system. Read `HANDOFF.md`, then `Project02-Desktop/docs/handoff/00-START-HERE.md` and `Project02-Desktop/CLAUDE.md`. Check `git log` for anything newer than this file. Don't redo finished work and don't change section I without asking the owner. Never push `main`, push a tag or deploy unless the owner says "ship" and it is 9:00 PM–12:00 midnight Manila. The owner types all passwords. Never test on screen while the doctor uses the laptop. Reply first with 5 short bullets on what is live, what is waiting, the ship rules, what is not verified, and the next step.
