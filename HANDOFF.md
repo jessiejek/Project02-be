@@ -1,5 +1,7 @@
 # HANDOFF — Claude → Grok (final version, 25 Nov 2026 evening, Manila time)
 
+> **Ship window (owner, 4 Dec 2026): NO shipping from 9:00 AM to 9:00 PM Manila. Shipping is allowed 9:00 PM to 9:00 AM.** This replaces any earlier window in this repo.
+
 This is the same file in all three repos (`Project02-Desktop`, `Project02-be`, `Project02-fe`), on branch **`handoff/claude-to-grok-2026-11-25`**.
 
 **Reading order:**
